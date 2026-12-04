@@ -1,0 +1,2373 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trò Chơi Câu Cá Trắc Nghiệm</title>
+  <style>
+    :root {
+      --bg-dark: #061829;
+      --panel-bg: rgba(255, 255, 255, 0.96);
+      --primary: #0ea5e9;
+      --primary-dark: #0284c7;
+      --accent: #f59e0b;
+      --success: #10b981;
+      --danger: #ef4444;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --radius: 16px;
+      --shadow: 0 18px 45px rgba(2, 24, 43, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      background: radial-gradient(circle at center, #0c2d48 0%, #04111d 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 10px;
+    }
+
+    /* 16:9 Widescreen Container */
+    .game-wrapper {
+      position: relative;
+      width: min(100vw - 20px, calc((100vh - 20px) * 16 / 9));
+      aspect-ratio: 16 / 9;
+      background: #0ea5e9;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), 0 0 0 3px rgba(255, 255, 255, 0.14);
+    }
+
+    .game-wrapper:fullscreen {
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      padding: 0;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    /* Top HUD / Status Bar */
+    .hud-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 62px;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: linear-gradient(180deg, rgba(6, 30, 56, 0.78) 0%, rgba(6, 30, 56, 0.35) 75%, rgba(6, 30, 56, 0) 100%);
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-bar > * {
+      pointer-events: auto;
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .game-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.94);
+      color: #0369a1;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: clamp(13px, 1.3vw, 18px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+      white-space: nowrap;
+    }
+
+    .hud-center {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+
+    .scoreboard {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .score-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.92);
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: clamp(12px, 1.15vw, 16px);
+      color: #0f172a;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+      border: 2px solid transparent;
+      transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .score-pill.active-turn {
+      border-color: #f59e0b;
+      background: #fffbeb;
+      transform: scale(1.06);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.35), 0 6px 16px rgba(0, 0, 0, 0.2);
+    }
+
+    .team-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .timer-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.85);
+      color: #ffffff;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: clamp(13px, 1.25vw, 17px);
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .timer-pill.warning {
+      background: #dc2626;
+      border-color: #fecaca;
+      animation: pulseWarn 0.8s infinite alternate;
+    }
+
+    @keyframes pulseWarn {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: none;
+      background: rgba(255, 255, 255, 0.93);
+      color: #0f172a;
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: clamp(12px, 1vw, 14px);
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+      transition: transform 0.15s ease, background 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .icon-btn:hover {
+      background: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .icon-btn:active {
+      transform: translateY(1px);
+    }
+
+    .icon-btn.primary {
+      background: #f59e0b;
+      color: #ffffff;
+    }
+
+    .icon-btn.primary:hover {
+      background: #d97706;
+    }
+
+    /* Bottom Helper Hint */
+    .hint-toast {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(6, 24, 41, 0.68);
+      backdrop-filter: blur(6px);
+      color: rgba(255, 255, 255, 0.94);
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: clamp(11px, 1vw, 14px);
+      font-weight: 600;
+      pointer-events: none;
+      z-index: 8;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      white-space: nowrap;
+    }
+
+    /* Floating Praise / Feedback Banner */
+    .feedback-float {
+      position: absolute;
+      top: 22%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      padding: 12px 26px;
+      border-radius: 999px;
+      font-weight: 900;
+      font-size: clamp(18px, 2.2vw, 30px);
+      color: #ffffff;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+      pointer-events: none;
+      opacity: 0;
+      z-index: 25;
+      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .feedback-float.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .feedback-float.success {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border: 3px solid #a7f3d0;
+    }
+
+    .feedback-float.fail {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      border: 3px solid #fecaca;
+    }
+
+    /* Modals Backdrop */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(4, 17, 32, 0.65);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 30;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-card {
+      background: var(--panel-bg);
+      border-radius: 22px;
+      width: min(760px, 94%);
+      max-height: 90%;
+      overflow-y: auto;
+      box-shadow: var(--shadow);
+      padding: 24px 28px;
+      border: 3px solid rgba(255, 255, 255, 0.8);
+      animation: popIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.9) translateY(12px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    /* Quiz Modal */
+    .quiz-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .catch-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .turn-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #fef3c7;
+      color: #b45309;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .quiz-question {
+      font-size: clamp(18px, 1.85vw, 25px);
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.4;
+      margin-bottom: 18px;
+      background: #f8fafc;
+      padding: 16px 18px;
+      border-radius: 14px;
+      border-left: 6px solid var(--primary);
+    }
+
+    .quiz-options {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .option-btn {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      background: #ffffff;
+      border: 2.5px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 13px 16px;
+      font-size: clamp(14px, 1.3vw, 18px);
+      font-weight: 700;
+      color: #1e293b;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: #f0f9ff;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(14, 165, 233, 0.16);
+    }
+
+    .option-letter {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: #e2e8f0;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .option-btn.correct {
+      background: #ecfdf5;
+      border-color: #10b981;
+      color: #065f46;
+    }
+
+    .option-btn.correct .option-letter {
+      background: #10b981;
+      color: #ffffff;
+    }
+
+    .option-btn.wrong {
+      background: #fef2f2;
+      border-color: #ef4444;
+      color: #991b1b;
+    }
+
+    .option-btn.wrong .option-letter {
+      background: #ef4444;
+      color: #ffffff;
+    }
+
+    .quiz-result-note {
+      margin-top: 14px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 15px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .quiz-result-note.show {
+      display: flex;
+    }
+
+    .quiz-result-note.success {
+      background: #d1fae5;
+      color: #065f46;
+    }
+
+    .quiz-result-note.fail {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    /* Settings Modal */
+    .modal-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #e2e8f0;
+    }
+
+    .modal-title h2 {
+      font-size: 21px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .close-x {
+      border: none;
+      background: #f1f5f9;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #475569;
+    }
+
+    .close-x:hover {
+      background: #e2e8f0;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group label {
+      font-weight: 700;
+      font-size: 13px;
+      color: #334155;
+    }
+
+    .form-group select,
+    .form-group input,
+    .form-group textarea {
+      width: 100%;
+      border: 2px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-family: inherit;
+      font-size: 14px;
+      color: #0f172a;
+      background: #ffffff;
+    }
+
+    .form-group textarea {
+      min-height: 170px;
+      resize: vertical;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+
+    .format-help {
+      background: #f8fafc;
+      border: 1.5px dashed #94a3b8;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: #334155;
+      line-height: 1.45;
+      margin-bottom: 12px;
+    }
+
+    .modal-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 11px;
+      padding: 10px 18px;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: #ffffff;
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+
+    /* End Screen Modal */
+    .end-card {
+      text-align: center;
+      width: min(560px, 92%);
+    }
+
+    .trophy-icon {
+      font-size: 64px;
+      margin-bottom: 6px;
+    }
+
+    .rank-badge {
+      display: inline-block;
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #ffffff;
+      padding: 7px 20px;
+      border-radius: 999px;
+      font-weight: 900;
+      font-size: 18px;
+      margin: 8px 0 14px;
+      box-shadow: 0 6px 18px rgba(245, 158, 11, 0.35);
+    }
+
+    .end-scores {
+      background: #f8fafc;
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin: 12px 0 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .end-score-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 17px;
+      font-weight: 800;
+      padding: 6px 10px;
+      border-radius: 10px;
+    }
+
+    .end-score-row.winner {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .end-stats {
+      font-size: 14px;
+      color: #475569;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 720px) {
+      .hud-bar { height: 50px; padding: 6px 10px; }
+      .quiz-options { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+      .game-title span.title-text { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-wrapper" id="gameWrapper">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top Status Bar -->
+    <header class="hud-bar">
+      <div class="hud-left">
+        <div class="game-title">
+          <span>🎣</span>
+          <span class="title-text">Câu Cá Trắc Nghiệm</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="scoreboard" id="scoreboard"></div>
+        <div class="timer-pill" id="timerPill">⏱️ <span id="timerText">02:00</span></div>
+      </div>
+
+      <div class="hud-right">
+        <button class="icon-btn" id="soundBtn" title="Bật/Tắt âm thanh">🔊 Âm thanh</button>
+        <button class="icon-btn" id="settingsBtn" title="Cài đặt câu hỏi & chế độ">⚙️ Cài đặt</button>
+        <button class="icon-btn" id="fullscreenBtn" title="Toàn màn hình máy chiếu">⛶</button>
+        <button class="icon-btn primary" id="restartBtn" title="Chơi lại từ đầu">🔄 Chơi lại</button>
+      </div>
+    </header>
+
+    <div class="hint-toast" id="hintToast">
+      💡 Click chuột trực tiếp vào cá hoặc nhấn phím <b>Space</b> để thả móc câu!
+    </div>
+
+    <div class="feedback-float" id="feedbackFloat"></div>
+
+    <!-- Quiz Popup Modal -->
+    <div class="modal-backdrop" id="quizModal">
+      <div class="modal-card">
+        <div class="quiz-header">
+          <div class="catch-badge" id="catchBadge">🐟 Cá nhỏ (+10 điểm)</div>
+          <div class="turn-badge" id="turnBadge" style="display:none;">🚩 Lượt Đội 1</div>
+        </div>
+        <div class="quiz-question" id="quizQuestion">Nội dung câu hỏi sẽ hiện ở đây...</div>
+        <div class="quiz-options" id="quizOptions"></div>
+        <div class="quiz-result-note" id="quizResultNote"></div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal-backdrop" id="settingsModal">
+      <div class="modal-card">
+        <div class="modal-title">
+          <h2>⚙️ Cài Đặt Giáo Viên & Bộ Câu Hỏi</h2>
+          <button class="close-x" id="closeSettingsBtn">✕</button>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="modeSelect">Chế độ chơi</label>
+            <select id="modeSelect">
+              <option value="1">Chơi cá nhân (1 người)</option>
+              <option value="2">Thi đấu 2 đội</option>
+              <option value="3">Thi đấu 3 đội</option>
+              <option value="4">Thi đấu 4 đội</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="durationInput">Thời gian chơi (giây)</label>
+            <input type="number" id="durationInput" min="30" max="900" step="10" value="120" />
+          </div>
+        </div>
+
+        <div class="format-help">
+          <b>📋 Hướng dẫn nhập nhanh câu hỏi (mỗi dòng 1 câu):</b><br />
+          <code>Câu hỏi | Đáp án A | Đáp án B | Đáp án C | Đáp án D | Đáp án đúng (A/B/C/D)</code><br />
+          <i>Ví dụ:</i> <code>2 + 3 bằng mấy? | 4 | 5 | 6 | 7 | B</code> (Dữ liệu tự động lưu vào trình duyệt)
+        </div>
+
+        <div class="form-group">
+          <label for="questionsTextarea">Danh sách câu hỏi (<span id="questionCountLabel">10</span> câu)</label>
+          <textarea id="questionsTextarea" spellcheck="false"></textarea>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn btn-secondary" id="resetDefaultBtn">↩️ Khôi phục 10 câu mẫu</button>
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-secondary" id="cancelSettingsBtn">Hủy</button>
+            <button class="btn btn-success" id="saveSettingsBtn">💾 Lưu & Áp dụng</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- End Game Modal -->
+    <div class="modal-backdrop" id="endModal">
+      <div class="modal-card end-card">
+        <div class="trophy-icon" id="endTrophy">🏆</div>
+        <h2 style="font-size:28px; font-weight:900; color:#0f172a;">Hết Giờ!</h2>
+        <div class="rank-badge" id="endRank">Cần thủ Đại dương</div>
+        <div class="end-scores" id="endScores"></div>
+        <div class="end-stats" id="endStats"></div>
+        <button class="btn btn-primary" id="playAgainEndBtn" style="font-size:17px; padding:12px 28px;">
+          🎣 Chơi Lại Ngay
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ==========================================
+      // 1. DEFAULT QUESTIONS & STORAGE
+      // ==========================================
+      const STORAGE_KEY = 'fishing_quiz_game_v1';
+
+      const DEFAULT_QUESTIONS = [
+        {
+          q: 'Loài động vật nào dưới đây sống ở đại dương nhưng thở bằng phổi?',
+          options: ['Cá mập', 'Cá voi xanh', 'Cá ngừ', 'Cá ngựa'],
+          answer: 1
+        },
+        {
+          q: 'Nước biển có vị mặn chủ yếu là do chứa nhiều loại muối nào?',
+          options: ['Muối Canxi', 'Muối Sắt', 'Natri Clorua (NaCl)', 'Muối Kali'],
+          answer: 2
+        },
+        {
+          q: 'Đại dương nào có diện tích lớn nhất trên Trái Đất?',
+          options: ['Đại Tây Dương', 'Ấn Độ Dương', 'Bắc Băng Dương', 'Thái Bình Dương'],
+          answer: 3
+        },
+        {
+          q: 'Trong tự nhiên, san hô thực chất thuộc nhóm sinh vật nào?',
+          options: ['Thực vật biển', 'Động vật biển', 'Nấm biển', 'Tảo lục'],
+          answer: 1
+        },
+        {
+          q: 'Hiện tượng thủy triều trên Trái Đất chủ yếu do lực hấp dẫn của thiên thể nào?',
+          options: ['Mặt Trăng', 'Sao Hỏa', 'Sao Kim', 'Sao Mộc'],
+          answer: 0
+        },
+        {
+          q: 'Công thức hóa học của nước là gì?',
+          options: ['CO2', 'O2', 'H2O', 'NaCl'],
+          answer: 2
+        },
+        {
+          q: 'Loài cá nào nổi tiếng có khả năng phát sáng ở vùng biển sâu?',
+          options: ['Cá chép', 'Cá cần câu (Anglerfish)', 'Cá rô phi', 'Cá thu'],
+          answer: 1
+        },
+        {
+          q: 'Rạn san hô lớn nhất thế giới (Great Barrier Reef) nằm ở quốc gia nào?',
+          options: ['Nhật Bản', 'Việt Nam', 'Úc (Australia)', 'Brazil'],
+          answer: 2
+        },
+        {
+          q: 'Bạch tuộc có bao nhiêu trái tim trong cơ thể?',
+          options: ['1 trái tim', '2 trái tim', '3 trái tim', '4 trái tim'],
+          answer: 2
+        },
+        {
+          q: 'Hành động nào giúp bảo vệ môi trường biển hiệu quả nhất?',
+          options: ['Giảm rác thải nhựa dùng một lần', 'Xả rác ra sông suối', 'Đánh bắt cá bằng chất nổ', 'Bẻ san hô làm kỷ niệm'],
+          answer: 0
+        }
+      ];
+
+      const TEAM_COLORS = ['#0ea5e9', '#10b981', '#f59e0b', '#ec4899'];
+      const TEAM_NAMES = ['Đội 1', 'Đội 2', 'Đội 3', 'Đội 4'];
+      const PRAISES = ['Tuyệt vời! 🌟', 'Chính xác! 🎉', 'Xuất sắc! 🏆', 'Quá đỉnh! 🔥', 'Thông minh lắm! 💡'];
+
+      function loadConfig() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { mode: 1, duration: 120, questions: [...DEFAULT_QUESTIONS] };
+          const parsed = JSON.parse(raw);
+          const validQuestions = Array.isArray(parsed.questions) && parsed.questions.length > 0
+            ? parsed.questions
+            : [...DEFAULT_QUESTIONS];
+          return {
+            mode: [1, 2, 3, 4].includes(Number(parsed.mode)) ? Number(parsed.mode) : 1,
+            duration: Math.max(30, Math.min(900, Number(parsed.duration) || 120)),
+            questions: validQuestions
+          };
+        } catch {
+          return { mode: 1, duration: 120, questions: [...DEFAULT_QUESTIONS] };
+        }
+      }
+
+      function saveConfig(cfg) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+        } catch (e) {
+          console.warn('Không thể lưu vào localStorage:', e);
+        }
+      }
+
+      let config = loadConfig();
+
+      // ==========================================
+      // 2. WEB AUDIO API SOUND SYNTHESIZER
+      // ==========================================
+      class SoundFX {
+        constructor() {
+          this.enabled = true;
+          this.ctx = null;
+        }
+        ensureCtx() {
+          if (!this.enabled) return null;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+          return this.ctx;
+        }
+        playCast() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(180, now + 0.22);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        }
+        playSplash() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const bufferSize = ctx.sampleRate * 0.28;
+          const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.08));
+          }
+          const noise = ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(900, now);
+          filter.frequency.exponentialRampToValueAtTime(320, now + 0.25);
+
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.27);
+
+          noise.connect(filter).connect(gain).connect(ctx.destination);
+          noise.start(now);
+        }
+        playBite() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(660, now + 0.07);
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.21);
+        }
+        playSuccess() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 E5 G5 C6
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + idx * 0.075;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.22, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.34);
+          });
+        }
+        playFail() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.35);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.4);
+        }
+        playGameOver() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const notes = [523.25, 659.25, 783.99, 659.25, 1046.5];
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            const t = now + idx * 0.11;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.2, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.42);
+          });
+        }
+      }
+
+      const sfx = new SoundFX();
+
+      // ==========================================
+      // 3. CANVAS & LOGICAL COORDINATES (1280x720)
+      // ==========================================
+      const LOGICAL_W = 1280;
+      const LOGICAL_H = 720;
+      const WATER_Y = LOGICAL_H * 0.30; // Top 30% sky/boat, Bottom 70% ocean
+
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = LOGICAL_W * dpr;
+        canvas.height = LOGICAL_H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      // ==========================================
+      // 4. GAME STATE & ENTITIES
+      // ==========================================
+      const FISH_TYPES = [
+        {
+          kind: 'small',
+          label: 'Cá Nhỏ',
+          points: 10,
+          radius: 26,
+          speedRange: [85, 145],
+          colors: ['#fb7185', '#38bdf8', '#a78bfa', '#34d399'],
+          weight: 48
+        },
+        {
+          kind: 'large',
+          label: 'Cá Lớn',
+          points: 20,
+          radius: 40,
+          speedRange: [55, 95],
+          colors: ['#f97316', '#0ea5e9', '#8b5cf6'],
+          weight: 30
+        },
+        {
+          kind: 'golden',
+          label: 'Cá Vàng Quý Hiếm',
+          points: 35,
+          radius: 32,
+          speedRange: [110, 170],
+          colors: ['#fbbf24'],
+          weight: 14
+        },
+        {
+          kind: 'chest',
+          label: 'Rương Kho Báu',
+          points: 50,
+          radius: 36,
+          speedRange: [30, 52],
+          colors: ['#b45309'],
+          weight: 8
+        }
+      ];
+
+      let state = {
+        running: true,
+        paused: false,
+        timeLeft: config.duration,
+        scores: [0],
+        currentTeam: 0,
+        answeredCount: 0,
+        correctCount: 0,
+        questionPool: [],
+        activeQuiz: null,
+        clouds: [],
+        bubbles: [],
+        seaweeds: [],
+        fishes: [],
+        particles: [],
+        hook: {
+          originX: 678,
+          originY: WATER_Y - 68,
+          x: 678,
+          y: WATER_Y + 28,
+          angle: 0,
+          swingDir: 1,
+          length: 96,
+          minLength: 96,
+          maxLength: 520,
+          mode: 'swing', // 'swing' | 'extending' | 'retracting' | 'paused'
+          targetPos: null,
+          caughtFish: null,
+          splashed: false
+        }
+      };
+
+      function pickFishType() {
+        const total = FISH_TYPES.reduce((s, t) => s + t.weight, 0);
+        let r = Math.random() * total;
+        for (const t of FISH_TYPES) {
+          r -= t.weight;
+          if (r <= 0) return t;
+        }
+        return FISH_TYPES[0];
+      }
+
+      function createFish(initial = false) {
+        const type = pickFishType();
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const speed = type.speedRange[0] + Math.random() * (type.speedRange[1] - type.speedRange[0]);
+        const minY = type.kind === 'chest' ? LOGICAL_H - 125 : WATER_Y + 65;
+        const maxY = type.kind === 'chest' ? LOGICAL_H - 55 : LOGICAL_H - 95;
+        const y = minY + Math.random() * (maxY - minY);
+        const x = initial
+          ? 80 + Math.random() * (LOGICAL_W - 160)
+          : (dir === 1 ? -70 : LOGICAL_W + 70);
+
+        return {
+          id: Math.random().toString(36).slice(2),
+          type,
+          color: type.colors[Math.floor(Math.random() * type.colors.length)],
+          x,
+          y,
+          baseY: y,
+          dir,
+          speed,
+          phase: Math.random() * Math.PI * 2,
+          escaped: false,
+          caught: false
+        };
+      }
+
+      function initScenery() {
+        state.clouds = Array.from({ length: 6 }, (_, i) => ({
+          x: i * 240 + Math.random() * 80,
+          y: 34 + Math.random() * 75,
+          scale: 0.7 + Math.random() * 0.55,
+          speed: 10 + Math.random() * 14
+        }));
+
+        const seaweedPalettes = [
+          ['#047857', '#10b981'],
+          ['#065f46', '#34d399'],
+          ['#0f766e', '#14b8a6'],
+          ['#15803d', '#4ade80']
+        ];
+
+        state.seaweeds = Array.from({ length: 15 }, (_, i) => {
+          const palette = seaweedPalettes[i % seaweedPalettes.length];
+          const frondCount = 2 + (i % 2);
+          const fronds = Array.from({ length: frondCount }, (_, fIdx) => ({
+            offsetX: (fIdx - (frondCount - 1) / 2) * 11,
+            height: 62 + Math.random() * 88 - fIdx * 10,
+            width: 11 + Math.random() * 6,
+            phase: Math.random() * Math.PI * 2,
+            color: fIdx === 0 ? palette[0] : palette[1],
+            hasLeaves: Math.random() < 0.65
+          }));
+          return {
+            x: 42 + i * 86 + (Math.random() * 22 - 11),
+            fronds,
+            rockWidth: 16 + Math.random() * 14
+          };
+        });
+
+        const coralColors = ['#fb7185', '#f472b6', '#fb923c', '#a78bfa'];
+        state.corals = Array.from({ length: 8 }, (_, i) => ({
+          x: 95 + i * 160 + (Math.random() * 40 - 20),
+          scale: 0.75 + Math.random() * 0.45,
+          color: coralColors[i % coralColors.length],
+          variant: i % 2
+        }));
+
+        state.bubbles = Array.from({ length: 28 }, () => ({
+          x: Math.random() * LOGICAL_W,
+          y: WATER_Y + 40 + Math.random() * (LOGICAL_H - WATER_Y - 50),
+          r: 2.5 + Math.random() * 5.5,
+          speed: 22 + Math.random() * 35,
+          wobble: Math.random() * Math.PI * 2
+        }));
+      }
+
+      function resetQuestionPool() {
+        state.questionPool = [...config.questions]
+          .map((q, idx) => ({ ...q, _idx: idx }))
+          .sort(() => Math.random() - 0.5);
+      }
+
+      function nextQuestion() {
+        if (state.questionPool.length === 0) resetQuestionPool();
+        return state.questionPool.pop();
+      }
+
+      function spawnConfetti(x, y, count = 36) {
+        const colors = ['#fbbf24', '#34d399', '#38bdf8', '#f472b6', '#fb7185', '#ffffff'];
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = 90 + Math.random() * 240;
+          state.particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 90,
+            size: 5 + Math.random() * 6,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            life: 1.0 + Math.random() * 0.5,
+            maxLife: 1.5,
+            isStar: Math.random() < 0.45
+          });
+        }
+      }
+
+      function resetGame() {
+        state.running = true;
+        state.paused = false;
+        state.timeLeft = config.duration;
+        state.scores = Array.from({ length: config.mode }, () => 0);
+        state.currentTeam = 0;
+        state.answeredCount = 0;
+        state.correctCount = 0;
+        state.activeQuiz = null;
+        state.particles = [];
+        resetQuestionPool();
+
+        state.fishes = Array.from({ length: 13 }, () => createFish(true));
+        resetHook();
+
+        document.getElementById('quizModal').classList.remove('open');
+        document.getElementById('endModal').classList.remove('open');
+        updateHUD();
+      }
+
+      function resetHook() {
+        const h = state.hook;
+        h.mode = 'swing';
+        h.length = h.minLength;
+        h.targetPos = null;
+        h.caughtFish = null;
+        h.splashed = false;
+      }
+
+      // ==========================================
+      // 5. HUD & UI UPDATES
+      // ==========================================
+      const scoreboardEl = document.getElementById('scoreboard');
+      const timerPillEl = document.getElementById('timerPill');
+      const timerTextEl = document.getElementById('timerText');
+      const feedbackFloatEl = document.getElementById('feedbackFloat');
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.ceil(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      }
+
+      function updateHUD() {
+        scoreboardEl.innerHTML = '';
+        if (config.mode === 1) {
+          const pill = document.createElement('div');
+          pill.className = 'score-pill active-turn';
+          pill.innerHTML = `⭐ Điểm: <span style="color:#0284c7">${state.scores[0]}</span>`;
+          scoreboardEl.appendChild(pill);
+        } else {
+          for (let i = 0; i < config.mode; i++) {
+            const pill = document.createElement('div');
+            pill.className = 'score-pill' + (i === state.currentTeam ? ' active-turn' : '');
+            pill.innerHTML = `
+              <span class="team-dot" style="background:${TEAM_COLORS[i]}"></span>
+              <span>${TEAM_NAMES[i]}:</span>
+              <span style="color:#0284c7">${state.scores[i]}</span>
+            `;
+            scoreboardEl.appendChild(pill);
+          }
+        }
+
+        timerTextEl.textContent = formatTime(state.timeLeft);
+        if (state.timeLeft <= 15 && state.running) {
+          timerPillEl.classList.add('warning');
+        } else {
+          timerPillEl.classList.remove('warning');
+        }
+      }
+
+      let feedbackTimer = null;
+      function showFloatingFeedback(text, isSuccess) {
+        clearTimeout(feedbackTimer);
+        feedbackFloatEl.textContent = text;
+        feedbackFloatEl.className = `feedback-float show ${isSuccess ? 'success' : 'fail'}`;
+        feedbackTimer = setTimeout(() => {
+          feedbackFloatEl.classList.remove('show');
+        }, 1700);
+      }
+
+      // ==========================================
+      // 6. QUIZ POPUP & ANSWER HANDLING
+      // ==========================================
+      const quizModal = document.getElementById('quizModal');
+      const catchBadge = document.getElementById('catchBadge');
+      const turnBadge = document.getElementById('turnBadge');
+      const quizQuestion = document.getElementById('quizQuestion');
+      const quizOptions = document.getElementById('quizOptions');
+      const quizResultNote = document.getElementById('quizResultNote');
+
+      function openQuizForFish(fish) {
+        state.paused = true;
+        state.hook.mode = 'paused';
+        sfx.playBite();
+
+        const qObj = nextQuestion();
+        state.activeQuiz = { fish, qObj, resolved: false };
+
+        const icons = { small: '🐠', large: '🐟', golden: '✨🐠', chest: '💎' };
+        catchBadge.textContent = `${icons[fish.type.kind]} ${fish.type.label} (+${fish.type.points} điểm)`;
+
+        if (config.mode > 1) {
+          turnBadge.style.display = 'inline-flex';
+          turnBadge.textContent = `🚩 Lượt ${TEAM_NAMES[state.currentTeam]}`;
+          turnBadge.style.background = '#fef3c7';
+          turnBadge.style.color = '#92400e';
+        } else {
+          turnBadge.style.display = 'none';
+        }
+
+        quizQuestion.textContent = qObj.q;
+        quizOptions.innerHTML = '';
+        quizResultNote.className = 'quiz-result-note';
+        quizResultNote.textContent = '';
+
+        const letters = ['A', 'B', 'C', 'D'];
+        qObj.options.forEach((optText, idx) => {
+          const btn = document.createElement('button');
+          btn.className = 'option-btn';
+          btn.innerHTML = `<span class="option-letter">${letters[idx]}</span><span>${escapeHtml(optText)}</span>`;
+          btn.addEventListener('click', () => handleAnswer(idx));
+          quizOptions.appendChild(btn);
+        });
+
+        quizModal.classList.add('open');
+      }
+
+      function handleAnswer(selectedIdx) {
+        if (!state.activeQuiz || state.activeQuiz.resolved) return;
+        state.activeQuiz.resolved = true;
+
+        const { fish, qObj } = state.activeQuiz;
+        const buttons = quizOptions.querySelectorAll('.option-btn');
+        buttons.forEach((b) => (b.disabled = true));
+
+        state.answeredCount += 1;
+        const isCorrect = selectedIdx === qObj.answer;
+        const letters = ['A', 'B', 'C', 'D'];
+
+        buttons[qObj.answer]?.classList.add('correct');
+        if (!isCorrect && buttons[selectedIdx]) {
+          buttons[selectedIdx].classList.add('wrong');
+        }
+
+        if (isCorrect) {
+          state.correctCount += 1;
+          sfx.playSuccess();
+          const pts = fish.type.points;
+          state.scores[state.currentTeam] += pts;
+          const praise = PRAISES[Math.floor(Math.random() * PRAISES.length)];
+          quizResultNote.className = 'quiz-result-note show success';
+          quizResultNote.innerHTML = `<span>✅ ${praise} Bạn nhận được +${pts} điểm!</span><span>Đang kéo cá lên...</span>`;
+
+          setTimeout(() => {
+            quizModal.classList.remove('open');
+            state.paused = false;
+            state.hook.mode = 'retracting';
+            spawnConfetti(state.hook.originX, WATER_Y - 20, 42);
+            showFloatingFeedback(`${praise} +${pts} điểm`, true);
+            advanceTurn();
+            updateHUD();
+          }, 1050);
+        } else {
+          sfx.playFail();
+          quizResultNote.className = 'quiz-result-note show fail';
+          quizResultNote.innerHTML = `<span>❌ Tiếc quá! Đáp án đúng là <b>${letters[qObj.answer]}. ${escapeHtml(qObj.options[qObj.answer])}</b></span><span>Cá đã thoát!</span>`;
+
+          setTimeout(() => {
+            quizModal.classList.remove('open');
+            state.paused = false;
+            // Release fish & make it swim away fast
+            fish.caught = false;
+            fish.escaped = true;
+            fish.speed = Math.max(fish.speed * 2.6, 260);
+            state.hook.caughtFish = null;
+            state.hook.mode = 'retracting';
+            showFloatingFeedback('Cá đã vùng vẫy thoát mất!', false);
+            advanceTurn();
+            updateHUD();
+          }, 1850);
+        }
+      }
+
+      function advanceTurn() {
+        if (config.mode > 1) {
+          state.currentTeam = (state.currentTeam + 1) % config.mode;
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // ==========================================
+      // 7. INPUT CONTROLS (CLICK FISH & SPACEBAR)
+      // ==========================================
+      function castHookToward(targetX, targetY) {
+        if (!state.running || state.paused) return;
+        const h = state.hook;
+        if (h.mode !== 'swing') return;
+
+        const dx = targetX - h.originX;
+        const dy = Math.max(40, targetY - h.originY);
+        const angle = Math.atan2(dx, dy);
+        h.angle = Math.max(-1.25, Math.min(1.25, angle));
+        h.targetPos = { x: targetX, y: targetY };
+        h.mode = 'extending';
+        h.splashed = false;
+        sfx.playCast();
+      }
+
+      function castHookSpace() {
+        if (!state.running || state.paused) return;
+        const h = state.hook;
+        if (h.mode !== 'swing') return;
+        h.targetPos = null;
+        h.mode = 'extending';
+        h.splashed = false;
+        sfx.playCast();
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (!state.running || state.paused) return;
+        const rect = canvas.getBoundingClientRect();
+        const cx = ((e.clientX - rect.left) / rect.width) * LOGICAL_W;
+        const cy = ((e.clientY - rect.top) / rect.height) * LOGICAL_H;
+
+        if (cy < WATER_Y) return; // Ignore clicks in sky
+
+        // Check if user clicked directly on a swimming fish
+        let clickedFish = null;
+        let bestDist = Infinity;
+        for (const f of state.fishes) {
+          if (f.caught || f.escaped) continue;
+          const dist = Math.hypot(cx - f.x, cy - f.y);
+          if (dist <= f.type.radius + 18 && dist < bestDist) {
+            bestDist = dist;
+            clickedFish = f;
+          }
+        }
+
+        if (clickedFish) {
+          castHookToward(clickedFish.x + clickedFish.dir * 12, clickedFish.y);
+        } else {
+          castHookToward(cx, cy);
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (document.getElementById('settingsModal').classList.contains('open')) return;
+
+        if (state.activeQuiz && !state.activeQuiz.resolved) {
+          const map = { '1': 0, '2': 1, '3': 2, '4': 3, a: 0, b: 1, c: 2, d: 3 };
+          const key = e.key.toLowerCase();
+          if (key in map && map[key] < state.activeQuiz.qObj.options.length) {
+            e.preventDefault();
+            handleAnswer(map[key]);
+          }
+          return;
+        }
+
+        if (e.code === 'Space') {
+          e.preventDefault();
+          castHookSpace();
+        }
+      });
+
+      // ==========================================
+      // 8. UPDATE & RENDER LOOP (60 FPS)
+      // ==========================================
+      let lastTime = performance.now();
+
+      function update(dt, nowSec) {
+        // Clouds always drift gently
+        for (const c of state.clouds) {
+          c.x += c.speed * dt;
+          if (c.x > LOGICAL_W + 140) c.x = -160;
+        }
+
+        // Bubbles rise continuously
+        for (const b of state.bubbles) {
+          b.y -= b.speed * dt;
+          b.wobble += dt * 2.5;
+          b.x += Math.sin(b.wobble) * 14 * dt;
+          if (b.y < WATER_Y + 8) {
+            b.y = LOGICAL_H - 12;
+            b.x = Math.random() * LOGICAL_W;
+          }
+        }
+
+        // Particles (confetti / stars)
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 320 * dt;
+          p.life -= dt;
+          if (p.life <= 0) state.particles.splice(i, 1);
+        }
+
+        if (!state.running || state.paused) return;
+
+        // Countdown timer
+        const prevSec = Math.ceil(state.timeLeft);
+        state.timeLeft -= dt;
+        const currSec = Math.ceil(state.timeLeft);
+        if (currSec !== prevSec) {
+          updateHUD();
+        }
+        if (state.timeLeft <= 0) {
+          state.timeLeft = 0;
+          endGame();
+          return;
+        }
+
+        // Update fishes
+        for (let i = state.fishes.length - 1; i >= 0; i--) {
+          const f = state.fishes[i];
+          if (f.caught) {
+            f.x = state.hook.x;
+            f.y = state.hook.y + 14;
+            continue;
+          }
+          f.x += f.dir * f.speed * dt;
+          f.phase += dt * 2.4;
+          if (f.type.kind !== 'chest') {
+            f.y = f.baseY + Math.sin(f.phase) * 10;
+          }
+
+          if ((f.dir === 1 && f.x > LOGICAL_W + 90) || (f.dir === -1 && f.x < -90)) {
+            state.fishes.splice(i, 1);
+            state.fishes.push(createFish(false));
+          }
+        }
+
+        // Maintain fish population
+        while (state.fishes.length < 13) {
+          state.fishes.push(createFish(false));
+        }
+
+        // Update hook
+        const h = state.hook;
+        if (h.mode === 'swing') {
+          h.angle += h.swingDir * 1.15 * dt;
+          if (h.angle > 1.12) {
+            h.angle = 1.12;
+            h.swingDir = -1;
+          } else if (h.angle < -1.12) {
+            h.angle = -1.12;
+            h.swingDir = 1;
+          }
+          h.x = h.originX + Math.sin(h.angle) * h.length;
+          h.y = h.originY + Math.cos(h.angle) * h.length;
+        } else if (h.mode === 'extending') {
+          h.length += 460 * dt;
+          h.x = h.originX + Math.sin(h.angle) * h.length;
+          h.y = h.originY + Math.cos(h.angle) * h.length;
+
+          if (!h.splashed && h.y >= WATER_Y) {
+            h.splashed = true;
+            sfx.playSplash();
+            spawnConfetti(h.x, WATER_Y, 8);
+          }
+
+          // Check collision with any fish
+          for (const f of state.fishes) {
+            if (f.caught || f.escaped) continue;
+            const dist = Math.hypot(h.x - f.x, h.y - f.y);
+            if (dist <= f.type.radius + 14) {
+              f.caught = true;
+              h.caughtFish = f;
+              openQuizForFish(f);
+              return;
+            }
+          }
+
+          // Check bounds or target reached
+          if (h.y >= LOGICAL_H - 28 || h.x <= 20 || h.x >= LOGICAL_W - 20 || h.length >= h.maxLength) {
+            h.mode = 'retracting';
+          }
+        } else if (h.mode === 'retracting') {
+          const retractSpeed = h.caughtFish ? 340 : 540;
+          h.length -= retractSpeed * dt;
+          h.x = h.originX + Math.sin(h.angle) * h.length;
+          h.y = h.originY + Math.cos(h.angle) * h.length;
+
+          if (h.length <= h.minLength) {
+            if (h.caughtFish) {
+              const idx = state.fishes.indexOf(h.caughtFish);
+              if (idx !== -1) state.fishes.splice(idx, 1);
+              state.fishes.push(createFish(false));
+            }
+            resetHook();
+          }
+        }
+      }
+
+      // ==========================================
+      // 9. VECTOR 2D DRAWING FUNCTIONS
+      // ==========================================
+      function drawSkyAndSun(t) {
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, WATER_Y);
+        skyGrad.addColorStop(0, '#38bdf8');
+        skyGrad.addColorStop(0.65, '#7dd3fc');
+        skyGrad.addColorStop(1, '#bae6fd');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, LOGICAL_W, WATER_Y + 8);
+
+        // Sun
+        const sunX = 1120;
+        const sunY = 78;
+        ctx.save();
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 58 + Math.sin(t * 2) * 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Clouds
+        for (const c of state.clouds) {
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.scale(c.scale, c.scale);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.arc(24, -8, 26, 0, Math.PI * 2);
+          ctx.arc(52, 0, 20, 0, Math.PI * 2);
+          ctx.arc(25, 10, 22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawOcean(t) {
+        // Ocean body gradient
+        const seaGrad = ctx.createLinearGradient(0, WATER_Y, 0, LOGICAL_H);
+        seaGrad.addColorStop(0, '#0284c7');
+        seaGrad.addColorStop(0.35, '#0369a1');
+        seaGrad.addColorStop(0.8, '#0c4a6e');
+        seaGrad.addColorStop(1, '#082f49');
+        ctx.fillStyle = seaGrad;
+        ctx.fillRect(0, WATER_Y, LOGICAL_W, LOGICAL_H - WATER_Y);
+
+        // Subtle underwater light rays
+        ctx.save();
+        for (let i = 0; i < 5; i++) {
+          const rx = 180 + i * 230 + Math.sin(t * 0.5 + i) * 20;
+          const rayGrad = ctx.createLinearGradient(rx, WATER_Y, rx + 80, LOGICAL_H);
+          rayGrad.addColorStop(0, 'rgba(186, 230, 253, 0.14)');
+          rayGrad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+          ctx.fillStyle = rayGrad;
+          ctx.beginPath();
+          ctx.moveTo(rx - 30, WATER_Y);
+          ctx.lineTo(rx + 45, WATER_Y);
+          ctx.lineTo(rx + 150, LOGICAL_H);
+          ctx.lineTo(rx - 60, LOGICAL_H);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Sandy seabed
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.moveTo(0, LOGICAL_H);
+        ctx.lineTo(0, LOGICAL_H - 34);
+        for (let x = 0; x <= LOGICAL_W; x += 80) {
+          ctx.quadraticCurveTo(x + 40, LOGICAL_H - 48 + Math.sin(x * 0.02) * 8, x + 80, LOGICAL_H - 34);
+        }
+        ctx.lineTo(LOGICAL_W, LOGICAL_H);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.moveTo(0, LOGICAL_H);
+        ctx.lineTo(0, LOGICAL_H - 22);
+        for (let x = 0; x <= LOGICAL_W; x += 90) {
+          ctx.quadraticCurveTo(x + 45, LOGICAL_H - 32, x + 90, LOGICAL_H - 22);
+        }
+        ctx.lineTo(LOGICAL_W, LOGICAL_H);
+        ctx.closePath();
+        ctx.fill();
+
+        // Colorful 2D vector corals on seabed
+        if (state.corals) {
+          for (const cr of state.corals) {
+            ctx.save();
+            ctx.translate(cr.x, LOGICAL_H - 22);
+            ctx.scale(cr.scale, cr.scale);
+            ctx.strokeStyle = cr.color;
+            ctx.fillStyle = cr.color;
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 8;
+
+            if (cr.variant === 0) {
+              // Branching staghorn coral
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.quadraticCurveTo(-2, -22, -14, -38);
+              ctx.moveTo(-4, -16);
+              ctx.quadraticCurveTo(10, -28, 16, -42);
+              ctx.moveTo(-8, -28);
+              ctx.quadraticCurveTo(-20, -34, -22, -46);
+              ctx.stroke();
+            } else {
+              // Fan / tube coral cluster
+              for (let k = -1; k <= 1; k++) {
+                ctx.beginPath();
+                ctx.moveTo(k * 7, 2);
+                ctx.quadraticCurveTo(k * 12, -18, k * 14, -30 + Math.abs(k) * 5);
+                ctx.stroke();
+              }
+            }
+            ctx.restore();
+          }
+        }
+
+        // Lush swaying multi-frond seaweed clusters
+        for (const cluster of state.seaweeds) {
+          const baseY = LOGICAL_H - 18;
+          for (const fr of cluster.fronds) {
+            const startX = cluster.x + fr.offsetX;
+            const segs = 7;
+            const leftPts = [];
+            const rightPts = [];
+
+            for (let s = 0; s <= segs; s++) {
+              const ratio = s / segs;
+              const y = baseY - fr.height * ratio;
+              const wave = Math.sin(t * 2.1 + fr.phase + ratio * 3.4) * (15 * ratio * ratio + 3 * ratio);
+              const cx = startX + wave;
+              const halfW = (fr.width * 0.5) * (1 - ratio * 0.88) * (0.85 + Math.sin(ratio * Math.PI) * 0.35);
+              leftPts.push({ x: cx - halfW, y });
+              rightPts.push({ x: cx + halfW, y });
+            }
+
+            ctx.save();
+            ctx.fillStyle = fr.color;
+            ctx.beginPath();
+            ctx.moveTo(leftPts[0].x, leftPts[0].y);
+            for (let s = 1; s <= segs; s++) {
+              const prev = leftPts[s - 1];
+              const curr = leftPts[s];
+              ctx.quadraticCurveTo(prev.x, (prev.y + curr.y) * 0.5, curr.x, curr.y);
+            }
+            const tip = leftPts[segs];
+            ctx.lineTo((leftPts[segs].x + rightPts[segs].x) * 0.5, tip.y - 4);
+            for (let s = segs; s >= 1; s--) {
+              const curr = rightPts[s];
+              const prev = rightPts[s - 1];
+              ctx.quadraticCurveTo(curr.x, (curr.y + prev.y) * 0.5, prev.x, prev.y);
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            // Subtle leaf buds & highlight vein on taller fronds
+            if (fr.hasLeaves) {
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+              ctx.beginPath();
+              ctx.moveTo(startX, baseY - 4);
+              for (let s = 1; s <= segs; s++) {
+                const midX = (leftPts[s].x + rightPts[s].x) * 0.5;
+                ctx.lineTo(midX, leftPts[s].y);
+              }
+              ctx.lineWidth = 1.6;
+              ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          // Small rounded seabed stone at the base of the cluster
+          ctx.save();
+          ctx.fillStyle = '#475569';
+          ctx.beginPath();
+          ctx.ellipse(cluster.x, baseY + 2, cluster.rockWidth, 6.5, 0, Math.PI, 0);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Rippling water surface waves
+        ctx.save();
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.38)';
+        ctx.beginPath();
+        ctx.moveTo(0, WATER_Y + 8);
+        for (let x = 0; x <= LOGICAL_W; x += 24) {
+          const y = WATER_Y + Math.sin(x * 0.025 + t * 2.6) * 5;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(LOGICAL_W, WATER_Y + 14);
+        ctx.lineTo(0, WATER_Y + 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Rising bubbles
+        for (const b of state.bubbles) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawBoatAndFisher(t) {
+        const bob = Math.sin(t * 2.2) * 3.5;
+        const bx = 610;
+        const by = WATER_Y - 4 + bob;
+        const fx = bx - 6; // Fisher center X
+
+        ctx.save();
+
+        // --- Boat interior bench & tackle bucket (behind fisher) ---
+        ctx.fillStyle = '#78350f';
+        ctx.beginPath();
+        ctx.roundRect(bx - 52, by - 20, 104, 10, 4);
+        ctx.fill();
+
+        // Cute red tackle bucket at the stern
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.moveTo(bx - 48, by - 28);
+        ctx.lineTo(bx - 32, by - 28);
+        ctx.lineTo(bx - 34, by - 14);
+        ctx.lineTo(bx - 46, by - 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fca5a5';
+        ctx.fillRect(bx - 49, by - 30, 18, 3.5);
+
+        // --- Fisher Character ---
+        // Back arm
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 8.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(fx + 6, by - 42);
+        ctx.quadraticCurveTo(fx + 20, by - 36, fx + 25, by - 30);
+        ctx.stroke();
+
+        // Torso (red shirt)
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.roundRect(fx - 15, by - 49, 30, 36, 11);
+        ctx.fill();
+
+        // Fishing vest / overalls (teal-blue with pocket)
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath();
+        ctx.roundRect(fx - 13, by - 44, 26, 31, [4, 4, 10, 10]);
+        ctx.fill();
+
+        // Shirt collar & vest straps
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(fx - 7, by - 49);
+        ctx.lineTo(fx + 7, by - 49);
+        ctx.lineTo(fx + 2, by - 42);
+        ctx.lineTo(fx - 2, by - 42);
+        ctx.closePath();
+        ctx.fill();
+
+        // Vest pocket
+        ctx.fillStyle = '#0369a1';
+        ctx.beginPath();
+        ctx.roundRect(fx - 8, by - 34, 10, 8, 2);
+        ctx.fill();
+
+        // Neck
+        ctx.fillStyle = '#fdba74';
+        ctx.fillRect(fx - 4.5, by - 54, 9, 7);
+
+        // Head
+        ctx.fillStyle = '#fed7aa';
+        ctx.beginPath();
+        ctx.arc(fx, by - 64, 15.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hair peeking under hat (back & bangs)
+        ctx.fillStyle = '#451a03';
+        ctx.beginPath();
+        ctx.arc(fx - 4, by - 66, 14.5, Math.PI * 0.72, Math.PI * 1.85);
+        ctx.fill();
+
+        // Rosy cheek
+        ctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(fx + 6, by - 59, 3.6, 2.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Expressive eye with white shine + eyebrow
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(fx + 7.5, by - 64.5, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(fx + 8.3, by - 65.3, 0.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(fx + 7.5, by - 67.5, 3.2, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+
+        // Cheerful smile
+        ctx.strokeStyle = '#9a3412';
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.arc(fx + 6.5, by - 58.5, 4.2, 0.15, Math.PI * 0.75);
+        ctx.stroke();
+
+        // Straw Hat with red ribbon band
+        // Hat shadow on head
+        ctx.fillStyle = 'rgba(180, 83, 9, 0.25)';
+        ctx.beginPath();
+        ctx.ellipse(fx, by - 73, 16, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hat crown
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(fx, by - 75, 13.5, Math.PI, 0);
+        ctx.fill();
+
+        // Red ribbon band
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(fx - 13.2, by - 78, 26.4, 4);
+
+        // Hat brim
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.ellipse(fx + 1, by - 74, 25, 6, -0.05, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+
+        // --- Fishing Rod & Reel ---
+        const rodBaseX = fx + 13;
+        const rodBaseY = by - 25;
+        const rodTipX = state.hook.originX;
+        const rodTipY = state.hook.originY + bob * 0.4;
+
+        // Cork rod handle
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(rodBaseX, rodBaseY);
+        ctx.lineTo(rodBaseX + 12, rodBaseY - 10);
+        ctx.stroke();
+
+        // Flexible rod shaft
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(rodBaseX + 10, rodBaseY - 8);
+        ctx.quadraticCurveTo(bx + 44, by - 60, rodTipX, rodTipY);
+        ctx.stroke();
+
+        // Metallic fishing reel
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.arc(rodBaseX + 13, rodBaseY - 7, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.arc(rodBaseX + 13, rodBaseY - 7, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Front arm & hand gripping the rod
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 8.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(fx - 2, by - 40);
+        ctx.quadraticCurveTo(fx + 6, by - 28, rodBaseX + 7, rodBaseY - 5);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fed7aa';
+        ctx.beginPath();
+        ctx.arc(rodBaseX + 8, rodBaseY - 6, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // --- Curved Wooden Boat Hull (foreground) ---
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath();
+        ctx.moveTo(bx - 66, by - 14);
+        ctx.quadraticCurveTo(bx, by - 11, bx + 72, by - 16);
+        ctx.quadraticCurveTo(bx + 62, by + 15, bx + 44, by + 17);
+        ctx.lineTo(bx - 46, by + 17);
+        ctx.quadraticCurveTo(bx - 60, by + 14, bx - 66, by - 14);
+        ctx.closePath();
+        ctx.fill();
+
+        // Darker keel shadow at bottom
+        ctx.fillStyle = '#78350f';
+        ctx.beginPath();
+        ctx.moveTo(bx - 53, by + 7);
+        ctx.lineTo(bx + 54, by + 7);
+        ctx.quadraticCurveTo(bx + 49, by + 16, bx + 44, by + 17);
+        ctx.lineTo(bx - 46, by + 17);
+        ctx.quadraticCurveTo(bx - 50, by + 15, bx - 53, by + 7);
+        ctx.closePath();
+        ctx.fill();
+
+        // Warm gold/amber trim stripe & rim
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(bx - 60, by - 8);
+        ctx.quadraticCurveTo(bx, by - 5, bx + 65, by - 10);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(bx - 67, by - 14);
+        ctx.quadraticCurveTo(bx, by - 11, bx + 73, by - 16);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawFish(f, t) {
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        if (f.dir === -1 && f.type.kind !== 'chest') {
+          ctx.scale(-1, 1);
+        }
+
+        if (f.type.kind === 'chest') {
+          // Glowing aura
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.24)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 42 + Math.sin(t * 4) * 3, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Chest base
+          ctx.fillStyle = '#92400e';
+          ctx.beginPath();
+          ctx.roundRect(-28, -12, 56, 34, 6);
+          ctx.fill();
+
+          // Chest lid
+          ctx.fillStyle = '#b45309';
+          ctx.beginPath();
+          ctx.roundRect(-30, -24, 60, 16, 8);
+          ctx.fill();
+
+          // Gold trim & lock
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(-30, -12, 60, 5);
+          ctx.beginPath();
+          ctx.roundRect(-6, -15, 12, 14, 3);
+          ctx.fill();
+
+          // Points tag
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 13px Segoe UI, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('+50', 0, -30);
+          ctx.restore();
+          return;
+        }
+
+        const r = f.type.radius;
+        const tailWag = Math.sin(t * 9 + f.phase) * 5;
+
+        // Golden fish sparkle aura
+        if (f.type.kind === 'golden') {
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r * 1.45, r * 1.0, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Tail fin
+        ctx.fillStyle = f.color;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.75, 0);
+        ctx.lineTo(-r * 1.35, -r * 0.45 + tailWag);
+        ctx.lineTo(-r * 1.35, r * 0.45 + tailWag);
+        ctx.closePath();
+        ctx.fill();
+
+        // Body
+        ctx.fillStyle = f.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r, r * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Belly highlight
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.26)';
+        ctx.beginPath();
+        ctx.ellipse(r * 0.1, r * 0.16, r * 0.65, r * 0.28, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Top fin
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.2, -r * 0.56);
+        ctx.quadraticCurveTo(0, -r * 0.95, r * 0.25, -r * 0.52);
+        ctx.closePath();
+        ctx.fill();
+
+        // Eye
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(r * 0.48, -r * 0.14, r * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(r * 0.52, -r * 0.14, r * 0.09, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Points label above fish (unflipped)
+        ctx.save();
+        if (f.dir === -1) ctx.scale(-1, 1);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.font = 'bold 13px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`+${f.type.points}`, 0, -r * 0.78);
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      function drawHook() {
+        const h = state.hook;
+
+        // Subtle dotted aim guide while swinging
+        if (h.mode === 'swing' && state.running && !state.paused) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 8]);
+          ctx.beginPath();
+          ctx.moveTo(h.x, h.y);
+          ctx.lineTo(h.originX + Math.sin(h.angle) * 340, h.originY + Math.cos(h.angle) * 340);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Fishing line
+        ctx.save();
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(h.originX, h.originY);
+        ctx.lineTo(h.x, h.y);
+        ctx.stroke();
+
+        // Hook metal J-shape
+        ctx.translate(h.x, h.y);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, -4);
+        ctx.lineTo(0, 10);
+        ctx.arc(-6, 10, 6, 0, Math.PI, false);
+        ctx.stroke();
+
+        // Red bobber/sinker dot
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(0, -4, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawParticles() {
+        for (const p of state.particles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.translate(p.x, p.y);
+          if (p.isStar) {
+            ctx.beginPath();
+            for (let i = 0; i < 5; i++) {
+              const a = (i * Math.PI * 2) / 5 - Math.PI / 2;
+              const b = a + Math.PI / 5;
+              ctx.lineTo(Math.cos(a) * p.size, Math.sin(a) * p.size);
+              ctx.lineTo(Math.cos(b) * (p.size * 0.45), Math.sin(b) * (p.size * 0.45));
+            }
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+          }
+          ctx.restore();
+        }
+      }
+
+      function render(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        const t = now / 1000;
+
+        update(dt, t);
+
+        ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+        drawSkyAndSun(t);
+        drawOcean(t);
+        drawBoatAndFisher(t);
+        for (const f of state.fishes) {
+          drawFish(f, t);
+        }
+        drawHook();
+        drawParticles();
+
+        requestAnimationFrame(render);
+      }
+
+      // ==========================================
+      // 10. END GAME SCREEN
+      // ==========================================
+      const endModal = document.getElementById('endModal');
+      const endRank = document.getElementById('endRank');
+      const endScores = document.getElementById('endScores');
+      const endStats = document.getElementById('endStats');
+
+      function getRankTitle(score) {
+        if (score >= 200) return '👑 Vua Câu Cá Đại Dương';
+        if (score >= 120) return '🌊 Cần Thủ Đại Dương';
+        if (score >= 50) return '🐟 Cần Thủ Tài Năng';
+        return '🎣 Cần Thủ Tập Sự';
+      }
+
+      function endGame() {
+        state.running = false;
+        state.paused = true;
+        quizModal.classList.remove('open');
+        sfx.playGameOver();
+
+        const maxScore = Math.max(...state.scores);
+        endRank.textContent = getRankTitle(maxScore);
+
+        endScores.innerHTML = '';
+        if (config.mode === 1) {
+          const row = document.createElement('div');
+          row.className = 'end-score-row winner';
+          row.innerHTML = `<span>Tổng điểm của bạn</span><span>${state.scores[0]} điểm</span>`;
+          endScores.appendChild(row);
+        } else {
+          const ranked = state.scores
+            .map((sc, idx) => ({ name: TEAM_NAMES[idx], score: sc, color: TEAM_COLORS[idx] }))
+            .sort((a, b) => b.score - a.score);
+
+          ranked.forEach((team, idx) => {
+            const row = document.createElement('div');
+            row.className = 'end-score-row' + (idx === 0 ? ' winner' : '');
+            row.innerHTML = `
+              <span style="display:flex;align-items:center;gap:8px;">
+                ${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '🎖️'}
+                <span class="team-dot" style="background:${team.color}"></span>
+                ${team.name}
+              </span>
+              <span>${team.score} điểm</span>
+            `;
+            endScores.appendChild(row);
+          });
+        }
+
+        const acc = state.answeredCount > 0 ? Math.round((state.correctCount / state.answeredCount) * 100) : 0;
+        endStats.textContent = `Trả lời đúng ${state.correctCount}/${state.answeredCount} câu hỏi (Độ chính xác: ${acc}%)`;
+
+        endModal.classList.add('open');
+      }
+
+      // ==========================================
+      // 11. TEACHER SETTINGS & CONTROLS
+      // ==========================================
+      const settingsModal = document.getElementById('settingsModal');
+      const modeSelect = document.getElementById('modeSelect');
+      const durationInput = document.getElementById('durationInput');
+      const questionsTextarea = document.getElementById('questionsTextarea');
+      const questionCountLabel = document.getElementById('questionCountLabel');
+
+      function questionsToText(list) {
+        const letters = ['A', 'B', 'C', 'D'];
+        return list
+          .map((item) => `${item.q} | ${item.options[0]} | ${item.options[1]} | ${item.options[2]} | ${item.options[3]} | ${letters[item.answer] || 'A'}`)
+          .join('\n');
+      }
+
+      function parseQuestionsText(text) {
+        const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const letterMap = { A: 0, B: 1, C: 2, D: 3, '1': 0, '2': 1, '3': 2, '4': 3 };
+        const parsed = [];
+
+        for (const line of lines) {
+          const parts = line.split('|').map((p) => p.trim());
+          if (parts.length < 6) continue;
+          const [q, a, b, c, d, ansRaw] = parts;
+          const ansKey = (ansRaw || 'A').toUpperCase().charAt(0);
+          const answer = letterMap[ansKey] ?? 0;
+          if (q && a && b && c && d) {
+            parsed.push({ q, options: [a, b, c, d], answer });
+          }
+        }
+        return parsed;
+      }
+
+      function openSettings() {
+        state.paused = true;
+        modeSelect.value = String(config.mode);
+        durationInput.value = String(config.duration);
+        questionsTextarea.value = questionsToText(config.questions);
+        questionCountLabel.textContent = String(config.questions.length);
+        settingsModal.classList.add('open');
+      }
+
+      function closeSettings() {
+        settingsModal.classList.remove('open');
+        if (state.running && !quizModal.classList.contains('open')) {
+          state.paused = false;
+        }
+      }
+
+      questionsTextarea.addEventListener('input', () => {
+        const count = parseQuestionsText(questionsTextarea.value).length;
+        questionCountLabel.textContent = String(count);
+      });
+
+      document.getElementById('settingsBtn').addEventListener('click', openSettings);
+      document.getElementById('closeSettingsBtn').addEventListener('click', closeSettings);
+      document.getElementById('cancelSettingsBtn').addEventListener('click', closeSettings);
+
+      document.getElementById('resetDefaultBtn').addEventListener('click', () => {
+        questionsTextarea.value = questionsToText(DEFAULT_QUESTIONS);
+        questionCountLabel.textContent = String(DEFAULT_QUESTIONS.length);
+      });
+
+      document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+        const parsedQuestions = parseQuestionsText(questionsTextarea.value);
+        if (parsedQuestions.length === 0) {
+          alert('Vui lòng nhập ít nhất 1 câu hỏi đúng định dạng:\nCâu hỏi | A | B | C | D | A/B/C/D');
+          return;
+        }
+
+        config = {
+          mode: Number(modeSelect.value) || 1,
+          duration: Math.max(30, Math.min(900, Number(durationInput.value) || 120)),
+          questions: parsedQuestions
+        };
+        saveConfig(config);
+        settingsModal.classList.remove('open');
+        resetGame();
+      });
+
+      // Sound toggle
+      const soundBtn = document.getElementById('soundBtn');
+      soundBtn.addEventListener('click', () => {
+        sfx.enabled = !sfx.enabled;
+        soundBtn.textContent = sfx.enabled ? '🔊 Âm thanh' : '🔇 Tắt tiếng';
+      });
+
+      // Fullscreen toggle
+      const gameWrapper = document.getElementById('gameWrapper');
+      document.getElementById('fullscreenBtn').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          gameWrapper.requestFullscreen?.();
+        } else {
+          document.exitFullscreen?.();
+        }
+      });
+
+      // Restart buttons
+      document.getElementById('restartBtn').addEventListener('click', resetGame);
+      document.getElementById('playAgainEndBtn').addEventListener('click', resetGame);
+
+      // ==========================================
+      // 12. BOOTSTRAP
+      // ==========================================
+      initScenery();
+      resetGame();
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>
